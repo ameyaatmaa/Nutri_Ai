@@ -1,0 +1,66 @@
+version: '3.9'
+
+services:
+  mongodb:
+    image: mongo:6
+    container_name: smart-nutrition-mongodb
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "27017:27017"
+    networks:
+      - app-network
+
+  backend:
+    build:
+      context: ./smart-nutrition-backend
+    image: smart-nutrition-backend:local
+    container_name: smart-nutrition-backend
+    restart: unless-stopped
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017/smartnutrition}
+    depends_on:
+      - mongodb
+    networks:
+      - app-network
+
+  ai:
+    build: .
+    image: smart-nutrition-ai:local
+    container_name: smart-nutrition-ai
+    restart: unless-stopped
+    environment:
+      - MODEL_PATH=${MODEL_PATH:-/app/diet_model_pipeline.pkl}
+      - FOOD_DATA_PATH=${FOOD_DATA_PATH:-/app/cleaned_food_data.csv}
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-*}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - backend
+    networks:
+      - app-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: smart-nutrition-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./smart-nutrition-frontend/build:/usr/share/nginx/html:ro
+    depends_on:
+      - ai
+      - backend
+    networks:
+      - app-network
+
+volumes:
+  mongo-data:
+
+networks:
+  app-network:
+    name: app-network
+    driver: bridge

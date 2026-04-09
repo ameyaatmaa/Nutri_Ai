@@ -1,0 +1,41 @@
+name: Deploy to VM
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    name: Deploy to remote VM
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create archive
+        run: |
+          tar --exclude='.git' --exclude='.github/workflows' -czf repo.tar.gz .
+
+      - name: Copy archive to VM (SCP)
+        uses: appleboy/scp-action@v0.1.5
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          port: ${{ secrets.VM_SSH_PORT }}
+          source: "repo.tar.gz"
+          target: "~/deploy_tmp/"
+
+      - name: Extract archive and run deploy script on VM
+        uses: appleboy/ssh-action@v0.1.7
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          port: ${{ secrets.VM_SSH_PORT }}
+          script: |
+            # Workflow removed
+
+            This workflow was intentionally removed. Use `docker-compose.local.yml` and the
+            local deployment instructions in `deploy/README_DEPLOY.md` to deploy locally.

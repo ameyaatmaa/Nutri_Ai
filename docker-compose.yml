@@ -1,0 +1,134 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────
+#  Smart Nutrition — Docker Compose
+#  Services:  mongodb | springboot | fastapi | nginx
+#
+#  All secrets come from the .env file in this same folder.
+#  Spring Boot uses a pre-built image (see image: directive below).
+#  FastAPI is built from ./fastapi-project/Dockerfile.
+#  Nginx serves React static files and reverse-proxies the APIs.
+# ─────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── 1. MongoDB ──────────────────────────────────────────────────
+  # Runs a local MongoDB instance inside Docker.
+  # Data is stored in a named volume (mongo-data) so it persists
+  # across container restarts and docker compose down/up cycles.
+  # Spring Boot connects to it using: mongodb://mongodb:27017/smartnutrition
+  # (the hostname "mongodb" is the service name below — Docker DNS resolves it)
+  mongodb:
+    image: mongo:7.0
+    container_name: smart-nutrition-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: smartnutrition
+    ports:
+      - "27017:27017"       # exposes MongoDB to the host (useful for debugging with Compass)
+    volumes:
+      - mongo-data:/data/db # named volume — data survives container restarts
+    networks:
+      - app-network
+
+  # ── 2. Spring Boot ──────────────────────────────────────────────
+  # Uses your pre-built Docker image instead of building from source.
+  # Replace "smart-nutrition-springboot:latest" with whatever tag
+  # you used when you ran: docker build -t <tag> .
+  # All ${...} values come from the .env file in this folder.
+  springboot:
+    build:
+      context: ./smart-nutrition-backend
+      dockerfile: Dockerfile
+    image: smart-nutrition-springboot:local
+    container_name: smart-nutrition-backend
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+    environment:
+      # MongoDB — points to the mongodb service above, NOT localhost
+      # Default to the internal docker network mongodb service if not provided
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/smartnutrition}
+
+      # Google OAuth2
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
+
+      # GitHub OAuth2
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
+      GITHUB_REDIRECT_URI: ${GITHUB_REDIRECT_URI}
+
+      # JWT
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS}
+      JWT_REFRESH_EXPIRATION_MS: ${JWT_REFRESH_EXPIRATION_MS}
+
+      # App URLs
+      BASE_URL: ${BASE_URL}
+      FRONTEND_URL: ${FRONTEND_URL}
+      OAUTH2_AUTHORIZED_REDIRECT_URIS: ${OAUTH2_AUTHORIZED_REDIRECT_URIS}
+
+      # Internal AI service URL — uses FastAPI service name
+      AI_SERVICE_URL: ${AI_SERVICE_URL}
+
+    ports:
+      - "8080:8080"          # exposed for direct testing; Nginx also proxies to it
+    networks:
+      - app-network
+
+  # ── 3. FastAPI ──────────────────────────────────────────────────
+  # Built from source using ./fastapi-project/Dockerfile.
+  fastapi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: smart-nutrition-ai:local
+    container_name: smart-nutrition-ai
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/smartnutrition}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "8000:8000"
+    networks:
+      - app-network
+
+  # ── 4. Nginx ────────────────────────────────────────────────────
+  # Serves the React build as static files on port 80.
+  # Reverse-proxies /api/, /oauth2/, /login/ to Spring Boot.
+  # Reverse-proxies /ai/ to FastAPI.
+  nginx:
+    image: nginx:alpine
+    container_name: smart-nutrition-nginx
+    restart: unless-stopped
+    depends_on:
+      - springboot
+      - fastapi
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./smart-nutrition-frontend/build:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      - app-network
+
+# ── Named Volumes ────────────────────────────────────────────────
+# mongo-data persists your database across restarts.
+# Running "docker compose down" does NOT delete this volume.
+# To wipe the database: docker compose down -v
+volumes:
+  mongo-data:
+    driver: local
+
+# ── Networks ─────────────────────────────────────────────────────
+# All services share app-network so they can reach each other
+# by service name (e.g. springboot can call http://fastapi:8000).
+networks:
+  app-network:
+    driver: bridge

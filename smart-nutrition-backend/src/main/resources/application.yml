@@ -1,0 +1,54 @@
+server:
+  port: 8080
+  forward-headers-strategy: NATIVE
+
+spring:
+  application:
+    name: smart-nutrition-backend
+
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://mongodb:27017/smartnutrition}
+      database: smartnutrition
+
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope: email, profile
+            redirect-uri: ${GOOGLE_REDIRECT_URI}
+
+          github:
+            client-id: ${GITHUB_CLIENT_ID}
+            client-secret: ${GITHUB_CLIENT_SECRET}
+            scope: user:email
+            redirect-uri: ${GITHUB_REDIRECT_URI}
+
+        provider:
+          github:
+            user-info-uri: https://api.github.com/user
+            user-name-attribute: login
+
+app:
+  base-url: ${BASE_URL:https://nx.vscode.in}
+  frontend-url: ${FRONTEND_URL:https://nx.vscode.in}
+
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+
+  oauth2:
+    authorized-redirect-uris: ${OAUTH2_AUTHORIZED_REDIRECT_URIS:https://nx.vscode.in/oauth2/redirect}
+
+  ai-service:
+    base-url: ${AI_SERVICE_URL:http://smart-nutrition-ai:8000}
+    timeout-seconds: 30
+
+logging:
+  level:
+    com.smartnutrition: DEBUG
+    org.springframework.security: INFO

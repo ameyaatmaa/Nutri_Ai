@@ -1,0 +1,61 @@
+# Environment & secrets
+.env
+*.env.local
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# ML model (too large for git, download separately)
+*.pkl
+
+# Data files (large CSVs and Excel)
+*.csv
+*.xlsx
+
+# Java / Maven
+smart-nutrition-backend/target/
+*.class
+*.jar
+!smart-nutrition-backend/pom.xml
+
+# Node / React
+node_modules/
+smart-nutrition-frontend/build/
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Claude / AI tools
+.claude/
+
+# Deployment docs (local only)
+DEPLOYMENT_GUIDE.md
+deploy/README_DEPLOY.md
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+mongo-data/
+
+# SSL certs
+*.pem
+*.key
